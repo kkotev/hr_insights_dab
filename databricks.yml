@@ -1,0 +1,42 @@
+# ── HR Insights — production bundle ──────────────────────────────
+# GitHub Actions drives this bundle: PR → validate (dev + prod), push to main → deploy + run prod.
+# hr_prod is created ONLY by this bundle's first prod deploy — never by hand.
+
+bundle:
+  name: hr-insights
+
+# Auto-discover all resource files in resources/
+include:
+  - resources/*.yml
+
+# The deploying identity must have CAN_MANAGE
+permissions:
+  - user_name: ${workspace.current_user.userName}
+    level: CAN_MANAGE
+
+# ── Variables — everything that changes per environment ───────────
+variables:
+  job_name:
+    default: hr_insights_build
+  catalog:
+    default: hr_dev
+  schema:
+    default: hr_practice
+
+# ── Environment targets ────────────────────────────────────────────
+targets:
+  dev:
+    mode: development
+    variables:
+      catalog: hr_dev
+      schema: hr_practice
+
+  prod:
+    mode: production
+    variables:
+      catalog: hr_prod
+      schema: hr_practice
+    workspace:
+      # Explicit root path required for production mode (no per-user override allowed
+      # to reference workspace.file_path — that's what created the cycle).
+      root_path: /Workspace/Users/kkotev@deloittece.com/.bundle/${bundle.name}/${bundle.target}

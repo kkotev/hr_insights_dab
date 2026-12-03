@@ -1,0 +1,26 @@
+# One job per environment: build the medallion layers, then apply governance + semantic layer.
+resources:
+  jobs:
+    hr_insights_build:
+      name: ${var.job_name}
+
+      tasks:
+        # 1) Build: bronze → silver → gold + constraints (idempotent).
+        #    The first PROD run creates the catalog and schema (CREATE IF NOT EXISTS).
+        - task_key: build
+          notebook_task:
+            notebook_path: ../src/hr_build.ipynb
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+
+        # 2) Governance + semantic layer: column tags, mask/filter functions,
+        #    ABAC policies, and the metric view (idempotent — same DDL as dev).
+        - task_key: governance_apply
+          depends_on:
+            - task_key: build
+          notebook_task:
+            notebook_path: ../src/governance_apply.ipynb
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}

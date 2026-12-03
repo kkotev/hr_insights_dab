@@ -1,0 +1,5 @@
+.bundle/
+.databricks/
+__pycache__/
+*.pyc
+.env
