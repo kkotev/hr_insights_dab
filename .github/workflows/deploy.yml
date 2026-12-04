@@ -23,14 +23,6 @@ jobs:
       - run: databricks bundle validate --strict --target dev
       - run: databricks bundle validate --strict --target prod
 
-      # Genie agent: read-only drift check of the dev space vs genie/hr_attrition_insights.space.yml
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pip install requests pyyaml
-      - name: Genie space drift check
-        run: python genie/deploy_genie.py --check
-
   deploy:
     name: Deploy to Production
     if: github.event_name == 'push'
@@ -42,17 +34,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: databricks/setup-cli@main
+      # Genie definition is authored against hr_dev; remap to hr_prod for this deploy.
+      # (Bundle variables are not interpolated inside .geniespace.json files.)
+      - name: Remap Genie catalog references (hr_dev -> hr_prod)
+        run: |
+          sed -i 's/hr_dev\.hr_practice/hr_prod.hr_practice/g' src/hr_attrition_insights.geniespace.json
+          if grep -q 'hr_dev\.' src/hr_attrition_insights.geniespace.json; then
+            echo "::error::Unexpected hr_dev reference remains in the Genie definition"
+            exit 1
+          fi
       - run: databricks bundle validate --target prod
       - run: databricks bundle deploy --target prod
       - run: databricks bundle run hr_insights_build --target prod
-
-      # Genie agent: sync the dev space, then deploy the prod space
-      # (hr_dev -> hr_prod references are rewritten by the script).
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pip install requests pyyaml
-      - name: Sync dev Genie space
-        run: python genie/deploy_genie.py --apply-dev
-      - name: Deploy prod Genie space
-        run: python genie/deploy_genie.py --apply-prod

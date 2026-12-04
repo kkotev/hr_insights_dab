@@ -21,22 +21,26 @@ Governed tags (`class.compensation`, `region_scope`) and groups (`hr_salary`, `h
 ## Pipeline (GitHub Actions)
 
 * **PR to main** → `bundle validate --strict` on dev + prod targets (merge blocked on failure)
-* **Push to main** → validate → `bundle deploy --target prod` → run the job
-
-## Pipeline (GitHub Actions)
-
-* **PR to main** → `bundle validate --strict` on dev + prod targets (merge blocked on failure) + **Genie drift check**: `genie/deploy_genie.py --check` fails if the live dev space's metadata drifted from `genie/hr_attrition_insights.space.yml`
-* **Push to main** → validate → `bundle deploy --target prod` → run the job → **sync dev Genie space** → **deploy prod Genie space**
+* **Push to main** → validate → remap Genie catalog (`hr_dev` → `hr_prod`) → `bundle deploy --target prod` → run the job
 
 ## Genie agent (HR Attrition Insights)
 
-The Genie agent is version-controlled alongside the data:
+The Genie agent ships with the bundle as a `genie_spaces` resource:
 
-* `genie/hr_attrition_insights.space.yml` — the **source of truth**: tables, metadata, joins, SQL expressions, instructions, examples, starter questions, benchmarks. All changes go through PR.
-* `genie/deploy_genie.py` — deploys the definition: `--apply-dev` syncs the dev space; `--apply-prod` creates/updates the **prod space** (named "HR Attrition Insights (prod)"), rewriting `hr_dev.*` → `hr_prod.*`.
-* Two spaces, one per environment — mirroring the dev/prod catalog split. Never edit the prod space in the UI; change the YAML and merge.
-* Guarded deploy: the Genie Spaces REST sub-resource endpoints evolve; the script reports any endpoint it cannot use as `[skip]` with the HTTP error instead of failing. Read the deploy log's `[skip]` lines — the first runs double as contract verification.
-* After a prod deploy, run the benchmark suite in the prod space to confirm answer quality (benchmarks ship with the definition).
+* `resources/hr_attrition_insights.genie_space.yml` — the resource (title, warehouse, parent path, permissions)
+* `src/hr_attrition_insights.geniespace.json` — the serialized definition: tables, metadata, joins, SQL expressions, instructions, examples, starter questions, benchmarks
+
+Flow:
+
+* **Author in the DEV space** ("HR Attrition Insights", `hr_dev` catalog) in the Databricks UI.
+* **Sync UI edits back to git** before merging — otherwise the next prod deploy overwrites them:
+
+  `databricks bundle generate genie-space --existing-space-id 01f1ef5d29e310ae9792ea5ceb4a3ce0 --key hr_attrition_insights --force`
+
+  Review the `src/hr_attrition_insights.geniespace.json` diff in the PR.
+* **Push to main** deploys: the deploy job remaps `hr_dev.hr_practice` → `hr_prod.hr_practice` in the JSON (bundle variables are not interpolated inside `.geniespace.json`), then `bundle deploy --target prod` creates/updates the **prod space** ("HR Attrition Insights (prod)" under `/Workspace/Shared/hr_insights`).
+* Never edit the prod space in the UI — changes belong in the dev space plus a PR.
+* After a prod deploy, run the benchmark suite in the prod space to confirm answer quality.
 
 ## Local commands
 
@@ -44,4 +48,5 @@ The Genie agent is version-controlled alongside the data:
 databricks bundle validate --strict --target dev
 databricks bundle validate --strict --target prod
 databricks bundle deploy --target prod
+databricks bundle generate genie-space --existing-space-id 01f1ef5d29e310ae9792ea5ceb4a3ce0 --key hr_attrition_insights --force
 ```

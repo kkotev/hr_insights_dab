@@ -1,0 +1,357 @@
+{
+  "version": 2,
+  "config": {
+    "sample_questions": [
+      {
+        "id": "01f1efc3fec01762b6340f6f56eb2752",
+        "question": [
+          "What is the overall attrition rate?"
+        ]
+      },
+      {
+        "id": "01f1efc3fee5112b8e0588cfcfa61525",
+        "question": [
+          "Which departments have the highest attrition?"
+        ]
+      },
+      {
+        "id": "01f1efc3ff0811eb8a3f603fb202c95e",
+        "question": [
+          "Show monthly attrition trends for 2026"
+        ]
+      },
+      {
+        "id": "01f1efc3ff331e08ba97641c92c36396",
+        "question": [
+          "How many active employees are there in each region?"
+        ]
+      },
+      {
+        "id": "01f1efc3ff641d04ac33f9e498d6c21a",
+        "question": [
+          "What is the average tenure of employees who left in 2026?"
+        ]
+      }
+    ]
+  },
+  "data_sources": {
+    "tables": [
+      {
+        "identifier": "hr_dev.hr_practice.dim_departments",
+        "column_configs": [
+          {
+            "column_name": "dept_group",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "dept_name",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          }
+        ]
+      },
+      {
+        "identifier": "hr_dev.hr_practice.dim_employees",
+        "column_configs": [
+          {
+            "column_name": "email"
+          },
+          {
+            "column_name": "gender",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "job_title",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "region",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          }
+        ]
+      },
+      {
+        "identifier": "hr_dev.hr_practice.fact_attrition"
+      },
+      {
+        "identifier": "hr_dev.hr_practice.mv_employees",
+        "description": [
+          "Pre-aggregated metric view of headcount and attrition KPIs by region, department, dept group, job title, and termination month. Rows are pre-aggregated: never sum attrition_rate or average headcount across rows — filter and group by the dimension columns instead. Query syntax: measure columns (headcount, terminations, attrition_rate, avg_tenure_years) must be selected with the MEASURE() function and used together with a GROUP BY over the dimension columns, e.g. SELECT region, MEASURE(attrition_rate) FROM ... GROUP BY region."
+        ],
+        "column_configs": [
+          {
+            "column_name": "attrition_rate",
+            "description": [
+              "Terminations divided by headcount, stored as a fraction between 0 and 1 (0.25 means 25%). Multiply by 100 to display as a percentage. Measure column — use with MEASURE() and GROUP BY."
+            ]
+          },
+          {
+            "column_name": "avg_tenure_years",
+            "description": [
+              "Average length of service at exit, in years. Measure column — use with MEASURE() and GROUP BY."
+            ]
+          },
+          {
+            "column_name": "department",
+            "description": [
+              "Department name the employee belongs to (matches dim_departments.dept_name)."
+            ]
+          },
+          {
+            "column_name": "dept_group",
+            "description": [
+              "Higher-level grouping of departments (matches dim_departments.dept_group)."
+            ]
+          },
+          {
+            "column_name": "headcount",
+            "description": [
+              "Number of employees in the group. Measure column — use with MEASURE() and GROUP BY."
+            ]
+          },
+          {
+            "column_name": "job_title",
+            "description": [
+              "The employee's official job title."
+            ]
+          },
+          {
+            "column_name": "region",
+            "description": [
+              "Geographical area the employee is based in (e.g., North America, EMEA, APAC, LATAM)."
+            ]
+          },
+          {
+            "column_name": "termination_month",
+            "description": [
+              "Month the termination occurred, truncated to the first day of the month. Use for monthly attrition trends."
+            ]
+          },
+          {
+            "column_name": "terminations",
+            "description": [
+              "Number of employees who left in the group. Measure column — use with MEASURE() and GROUP BY."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "instructions": {
+    "text_instructions": [
+      {
+        "id": "01f1efc39a57142f8a538069356b3685",
+        "content": [
+          "This agent answers questions about employee attrition and turnover across the organization.\n",
+          "\n",
+          "**Key conventions:**\n",
+          "- \"Attrition rate\" means the share of employees who have left. Use the **Attrition rate (all-time)** measure for a single overall figure; it returns a fraction between 0 and 1, so multiply by 100 to show a percentage. For monthly or period-based trends, use terminations by `termination_date` or the metric view.\n",
+          "- When counting staff, distinguish **Total headcount** (everyone ever on record) from **Active headcount** (current employees) — users usually mean active.\n",
+          "- Attrition by department is based on the department at time of departure. The Legal department is missing from the department feed, so its leavers appear with no department; when reporting attrition by department, note this exclusion.\n",
+          "- In the metric view, the department-less (Legal) group shows inflated attrition rates because its headcount counts only leavers; prefer the base tables for department-level rates.\n",
+          "- Salaries are in US dollars."
+        ]
+      }
+    ],
+    "example_question_sqls": [
+      {
+        "id": "01f1efc3f03b10898795eec134f66581",
+        "question": [
+          "Show monthly attrition by department"
+        ],
+        "sql": [
+          "SELECT department,\n",
+          "       DATE_FORMAT(termination_month, 'yyyy-MM') AS month,\n",
+          "       MEASURE(terminations) AS terminations,\n",
+          "       MEASURE(headcount) AS headcount,\n",
+          "       ROUND(MEASURE(attrition_rate) * 100, 1) AS attrition_rate_pct\n",
+          "FROM hr_dev.hr_practice.mv_employees\n",
+          "GROUP BY department, termination_month\n",
+          "ORDER BY department, month"
+        ]
+      },
+      {
+        "id": "01f1efc3f03b1e80a5417890e99ea106",
+        "question": [
+          "Which departments had the most terminations in 2026 and how long had those employees been with the company?"
+        ],
+        "sql": [
+          "SELECT d.dept_name,\n",
+          "       COUNT(*) AS terminations,\n",
+          "       ROUND(AVG(f.tenure_years), 1) AS avg_tenure_years,\n",
+          "       SUM(CASE WHEN f.tenure_years < 2 THEN 1 ELSE 0 END) AS exits_under_2_years\n",
+          "FROM hr_dev.hr_practice.fact_attrition f\n",
+          "JOIN hr_dev.hr_practice.dim_departments d\n",
+          "  ON f.dept_id = d.dept_id\n",
+          "WHERE f.termination_date >= DATE '2026-01-01'\n",
+          "GROUP BY d.dept_name\n",
+          "ORDER BY terminations DESC"
+        ]
+      }
+    ],
+    "join_specs": [
+      {
+        "id": "01f1ef69b0fd1b90a3e5117a720901b8",
+        "left": {
+          "identifier": "hr_dev.hr_practice.fact_attrition",
+          "alias": "fact_attrition"
+        },
+        "right": {
+          "identifier": "hr_dev.hr_practice.dim_employees",
+          "alias": "dim_employees"
+        },
+        "sql": [
+          "`fact_attrition`.`employee_key` = `dim_employees`.`employee_key`",
+          "--rt=FROM_RELATIONSHIP_TYPE_MANY_TO_ONE--"
+        ]
+      },
+      {
+        "id": "01f1ef69bc8d1ab98abdb4b7d935c74e",
+        "left": {
+          "identifier": "hr_dev.hr_practice.dim_employees",
+          "alias": "dim_employees"
+        },
+        "right": {
+          "identifier": "hr_dev.hr_practice.dim_departments",
+          "alias": "dim_departments"
+        },
+        "sql": [
+          "`dim_employees`.`dept_id` = `dim_departments`.`dept_id`",
+          "--rt=FROM_RELATIONSHIP_TYPE_MANY_TO_ONE--"
+        ]
+      },
+      {
+        "id": "01f1efc2c7cb1e53b2a3c7739f8e18f3",
+        "left": {
+          "identifier": "hr_dev.hr_practice.fact_attrition",
+          "alias": "fact_attrition"
+        },
+        "right": {
+          "identifier": "hr_dev.hr_practice.dim_departments",
+          "alias": "dim_departments"
+        },
+        "sql": [
+          "`fact_attrition`.`dept_id` = `dim_departments`.`dept_id`",
+          "--rt=FROM_RELATIONSHIP_TYPE_MANY_TO_ONE--"
+        ],
+        "instruction": [
+          "Use this join when analyzing attrition by the employee's department at time of departure; note it excludesthe 14 Legal leavers whose dept_id is NULL\n"
+        ]
+      }
+    ],
+    "sql_snippets": {
+      "filters": [
+        {
+          "id": "01f1efc37b2c13ecafafd78db4d45a77",
+          "sql": [
+            "dim_employees.is_active = true"
+          ],
+          "display_name": "Current employees — apply when the user asks about current or active staff"
+        },
+        {
+          "id": "01f1efc37b2c1d0c81bfc8d69649b9a8",
+          "sql": [
+            "dim_employees.is_active = false"
+          ],
+          "display_name": "Former employees — apply when the user asks about leavers, departures, or attrition headcount"
+        }
+      ],
+      "expressions": [
+        {
+          "id": "01f1efc37b2d161d87ed6ce22266388e",
+          "sql": [
+            "CASE WHEN fact_attrition.tenure_years < 2 THEN '0-2 years' WHEN fact_attrition.tenure_years < 5 THEN '2-5 years' WHEN fact_attrition.tenure_years < 10 THEN '5-10 years' WHEN fact_attrition.tenure_years < 20 THEN '10-20 years' ELSE '20+ years' END"
+          ],
+          "display_name": "Tenure bucket"
+        }
+      ],
+      "measures": [
+        {
+          "id": "01f1efc37b291dbcad33c97ac16b2afd",
+          "sql": [
+            "COUNT(*)"
+          ],
+          "display_name": "Total headcount"
+        },
+        {
+          "id": "01f1efc37b2a17faa623f52bd44efc38",
+          "sql": [
+            "COUNT(CASE WHEN dim_employees.is_active THEN 1 END)"
+          ],
+          "display_name": "Active headcount"
+        },
+        {
+          "id": "01f1efc37b2b1118855fc0ad4ce9ea7c",
+          "sql": [
+            "COUNT(CASE WHEN NOT dim_employees.is_active THEN 1 END) / NULLIF(COUNT(*), 0)"
+          ],
+          "display_name": "Attrition rate (all-time)"
+        },
+        {
+          "id": "01f1efc37b2b1ac8b1fff8e7b4f32452",
+          "sql": [
+            "COUNT(*)"
+          ],
+          "display_name": "Terminations"
+        }
+      ]
+    }
+  },
+  "benchmarks": {
+    "questions": [
+      {
+        "id": "01f1efc436e61a9d8e43910877736fad",
+        "question": [
+          "What is the average tenure of employees who left in 2025?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT ROUND(AVG(f.tenure_years), 1) AS avg_tenure_years FROM hr_dev.hr_practice.fact_attrition f WHERE f.termination_date >= DATE '2025-01-01' AND f.termination_date < DATE '2026-01-01'"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "01f1efc436a91c759d76e45f92f278ee",
+        "question": [
+          "How many terminations were there in each department in 2026?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT d.dept_name, COUNT(*) AS terminations\n",
+              "FROM hr_dev.hr_practice.fact_attrition f\n",
+              "LEFT JOIN hr_dev.hr_practice.dim_departments d\n",
+              "  ON f.dept_id = d.dept_id\n",
+              "WHERE f.termination_date >= DATE '2026-01-01'\n",
+              "  AND f.termination_date < DATE '2027-01-01'\n",
+              "GROUP BY d.dept_name\n",
+              "ORDER BY terminations DESC"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "01f1efc436861c70a58470c0579ddd17",
+        "question": [
+          "What is the overall attrition rate?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT ROUND(COUNT(CASE WHEN NOT dim_employees.is_active THEN 1 END) / COUNT(*) * 100, 1) AS attrition_rate_pct FROM hr_dev.hr_practice.dim_employees"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
