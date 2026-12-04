@@ -1,0 +1,23 @@
+# Genie space resource — deployed as part of the bundle (requires `engine: direct`
+# in databricks.yml).
+#
+# DEV space ("HR Attrition Insights", hr_dev catalog) is the authoring surface:
+# edit it in the Databricks UI, then sync back with
+#   databricks bundle generate genie-space --existing-space-id 01f1ef5d29e310ae9792ea5ceb4a3ce0 --key hr_attrition_insights --force
+#
+# PROD deploy: CI remaps hr_dev.hr_practice -> hr_prod.hr_practice inside
+# ../src/hr_attrition_insights.geniespace.json before `bundle deploy --target prod`
+# (bundle variables are NOT interpolated inside .geniespace.json files).
+
+resources:
+  genie_spaces:
+    hr_attrition_insights:
+      title: ${var.genie_title}
+      warehouse_id: 4341b8e946d2c672
+      parent_path: ${var.genie_parent_path}
+      file_path: ../src/hr_attrition_insights.geniespace.json
+
+      # Uncomment to grant HR business users access to the prod space:
+      # permissions:
+      #   - level: CAN_RUN
+      #     group_name: "hr-business-users"

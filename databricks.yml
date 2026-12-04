@@ -4,6 +4,8 @@
 
 bundle:
   name: hr-insights
+  # Required for genie_spaces resources (direct deployment engine).
+  engine: direct
 
 # Auto-discover all resource files in resources/
 include:
@@ -22,6 +24,10 @@ variables:
     default: hr_dev
   schema:
     default: hr_practice
+  genie_title:
+    default: HR Attrition Insights
+  genie_parent_path:
+    default: /Users/kkotev@deloittece.com
 
 # ── Environment targets ────────────────────────────────────────────
 targets:
@@ -36,6 +42,8 @@ targets:
     variables:
       catalog: hr_prod
       schema: hr_practice
+      genie_title: HR Attrition Insights (prod)
+      genie_parent_path: /Workspace/Shared/hr_insights
     workspace:
       # Explicit root path required for production mode (no per-user override allowed
       # to reference workspace.file_path — that's what created the cycle).
